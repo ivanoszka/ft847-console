@@ -1,0 +1,159 @@
+"""Tłumaczenia interfejsu. Kluczem jest tekst polski; tr() zwraca wersję w wybranym języku.
+
+Użycie: tr("Krok:")  albo  tr("{n} z {m} przemienników", n=3, m=10)
+"""
+LANGS = {"pl": "Polski", "en": "English"}
+_lang = "pl"
+
+EN = {
+    # okno główne
+    "Kółko myszy nad cyfrą stroi tę cyfrę · dwuklik: wpisz częstotliwość":
+        "Mouse wheel over a digit tunes that digit · double-click: enter frequency",
+    "Częstotliwość": "Frequency",
+    "{app} v{ver} — wersja testowa": "{app} v{ver} — test version",
+    "Wąski (N)": "Narrow (N)",
+    "Krok:": "Step:",
+    "Zakres:": "Span:",
+    "Kontrast:": "Contrast:",
+    "Poziom:": "Level:",
+    "Zapisz": "Save",
+    "Usuń": "Delete",
+    "Pamięci": "Memories",
+    "Przemienniki": "Repeaters",
+    "&Konsola": "&Console",
+    "&Pomoc": "&Help",
+    "Odbiorniki SDR…": "SDR receivers…",
+    "Ustawienia…": "Settings…",
+    "Zakończ": "Exit",
+    "O programie…": "About…",
+    "Waterfall: wybierz odbiornik w Konsola → Odbiorniki SDR":
+        "Waterfall: choose a receiver in Console → SDR receivers",
+    "KROK {step}": "STEP {step}",
+    "Radio: połączone {port}{sim}": "Radio: connected {port}{sim}",
+    " (symulacja)": " (simulation)",
+    "Radio: brak połączenia — {err}": "Radio: not connected — {err}",
+    "PRZEMIENNIK": "REPEATER",
+    "Wybierz odbiornik KiwiSDR w Konsola → Odbiorniki SDR.":
+        "Choose a KiwiSDR receiver in Console → SDR receivers.",
+    # przemienniki
+    "Szukaj: znak, QTH, częstotliwość…": "Search: callsign, QTH, frequency…",
+    "Nazwa": "Name",
+    "Dwuklik: ustaw radio na przemiennik (QRG, przesunięcie, CTCSS)":
+        "Double-click: set the radio to the repeater (QRG, shift, CTCSS)",
+    "Importuj CSV / Excel…": "Import CSV / Excel…",
+    "Zapisz wzór CSV…": "Save CSV template…",
+    "Wyczyść listę": "Clear list",
+    "{shown} z {n} przemienników": "{shown} of {n} repeaters",
+    "Lista jest pusta — zaimportuj plik CSV lub Excel.": "The list is empty — import a CSV or Excel file.",
+    "Importuj przemienniki": "Import repeaters",
+    "Listy (*.csv *.txt *.xlsx *.xlsm);;Wszystkie pliki (*)": "Lists (*.csv *.txt *.xlsx *.xlsm);;All files (*)",
+    "Nie udało się wczytać pliku:\n{e}": "Could not read the file:\n{e}",
+    "{report}\n\nCo zrobić z obecną listą ({n} pozycji)?": "{report}\n\nWhat to do with the current list ({n} entries)?",
+    "Dopisz": "Append",
+    "Zastąp": "Replace",
+    "Anuluj": "Cancel",
+    "Wzór listy przemienników": "Repeater list template",
+    "przemienniki.csv": "repeaters.csv",
+    "Wyczyść": "Clear",
+    "Usunąć wszystkie {n} przemienniki z listy?": "Remove all {n} repeaters from the list?",
+    "Pamięć": "Memory",
+    "Nazwa:": "Name:",
+    "Wczytano {n} przemienników (pominięto {s} wierszy). Kolumny: {c}.":
+        "Loaded {n} repeaters (skipped {s} rows). Columns: {c}.",
+    "Nie znalazłem nagłówka z kolumną częstotliwości (np. „Nazwa; Częstotliwość; Przesunięcie; CTCSS; QTH”).":
+        "No header row with a frequency column found (e.g. “Name; Frequency; Offset; CTCSS; QTH”).",
+    # odbiorniki SDR
+    "Odbiorniki SDR (KiwiSDR) według krajów": "SDR receivers (KiwiSDR) by country",
+    "Szukaj: kraj, miejscowość, znak, antena…": "Search: country, town, callsign, antenna…",
+    "Tylko wpuszczające programy": "Only those allowing apps",
+    "Część odbiorników wpuszcza tylko przeglądarkę — z konsoli nie zadziałają.":
+        "Some receivers allow only web browsers — they won't work from the console.",
+    "Tylko z wolnym miejscem": "Only with free slots",
+    "Kraj / odbiornik": "Country / receiver",
+    "Miejscowość": "Location",
+    "Użytk.": "Users",
+    "Programy": "Apps",
+    "Odległość": "Distance",
+    "Antena": "Antenna",
+    "Pobieram listę odbiorników…": "Downloading the receiver list…",
+    "Użyj tego odbiornika": "Use this receiver",
+    "błąd: {e}": "error: {e}",
+    "nie": "no",
+    "{host} — przez serwer pośredniczący kiwisdr.com, bywa niedostępny":
+        "{host} — via the kiwisdr.com proxy, sometimes unavailable",
+    "{shown} odbiorników w {n} krajach · lista: {src}": "{shown} receivers in {n} countries · list: {src}",
+    " · podaj swój lokator w Ustawieniach, żeby widzieć odległość": " · enter your locator in Settings to see distances",
+    "internet": "online",
+    "kopia lokalna (brak internetu)": "local copy (offline)",
+    "Polska": "Poland",
+    "Inne / nieznany": "Other / unknown",
+    # ustawienia
+    "Ustawienia": "Settings",
+    "Symulacja radia (bez FT-847)": "Simulate the radio (no FT-847)",
+    "Symulacja": "Simulation",
+    "np. JO90 — do liczenia odległości do odbiorników": "e.g. JO90 — used for distances to receivers",
+    "Udostępnij radio przez rigctl (WSJT-X, logger)": "Share the radio via rigctl (WSJT-X, logger)",
+    "Port COM:": "COM port:",
+    "Prędkość CAT:": "CAT baud rate:",
+    "Limit nadawania (TOT):": "TX time limit (TOT):",
+    "Twój lokator:": "Your locator:",
+    "Źródło:": "Source:",
+    "Wybierz z listy odbiorników…": "Choose from the receiver list…",
+    "Hasło (jeśli wymaga):": "Password (if required):",
+    "Port rigctl:": "rigctl port:",
+    "<b>Inne programy</b>": "<b>Other programs</b>",
+    "<b>Interfejs</b>": "<b>Interface</b>",
+    "Język:": "Language:",
+    "Zmiana języka zadziała po ponownym uruchomieniu. Uruchomić program ponownie teraz?":
+        "The language change takes effect after a restart. Restart the program now?",
+    # o programie
+    "O programie {app}": "About {app}",
+    "Wersja {ver}": "Version {ver}",
+    "WERSJA ALFA": "ALPHA VERSION",
+    "ALFA": "ALPHA",
+    "Panel sterowania Yaesu FT-847 przez CAT z waterfallem z KiwiSDR, listą przemienników "
+    "i serwerem rigctl dla WSJT-X i loggerów.":
+        "Yaesu FT-847 CAT control panel with a KiwiSDR waterfall, a repeater list "
+        "and a rigctl server for WSJT-X and loggers.",
+    "To wersja testowa: mogą się zdarzać błędy. Przy próbach nadawania używaj sztucznego "
+    "obciążenia lub małej mocy.":
+        "This is a test version and may contain bugs. Use a dummy load or low power when testing transmit.",
+    "Program w całości napisany przez Claude (Anthropic).": "Written entirely by Claude (Anthropic).",
+    "Ustawienia: {path}": "Settings: {path}",
+    # KiwiSDR
+    "KiwiSDR: łączę z {host}:{port}…": "KiwiSDR: connecting to {host}:{port}…",
+    "KiwiSDR: {e} — ponawiam za {s} s": "KiwiSDR: {e} — retrying in {s} s",
+    "KiwiSDR: {host} — połączony": "KiwiSDR: {host} — connected",
+    "KiwiSDR: {host} — odbieram waterfall ({k} kHz)": "KiwiSDR: {host} — receiving waterfall ({k} kHz)",
+    "KiwiSDR: częstotliwość poza zakresem 0–30 MHz": "KiwiSDR: frequency outside 0–30 MHz",
+    "serwer zamknął połączenie": "server closed the connection",
+    "{host} wpuszcza tylko przeglądarkę, nie programy — wybierz inny: Konsola → Odbiorniki SDR":
+        "{host} allows only web browsers, not apps — choose another: Console → SDR receivers",
+    "wszystkie kanały dla programów ({v}) zajęte": "all app channels ({v}) are busy",
+    "odbiornik wymaga hasła albo jest pełny": "the receiver needs a password or is full",
+    "odbiornik pozwala na jedno połączenie z Twojego IP (zamknij go w przeglądarce)":
+        "the receiver allows one connection per IP (close it in your browser)",
+    "odbiornik wyłączony": "the receiver is down",
+    "Waterfall: symulacja": "Waterfall: simulation",
+    # radio / rigctl
+    "brak odpowiedzi radia": "no response from the radio",
+    "TOT: nadawanie wyłączone po limicie czasu": "TOT: transmit stopped after the time limit",
+    "Brak odpowiedzi radia (CAT)": "No response from the radio (CAT)",
+    "rigctl: nie mogę otworzyć portu {port} ({e})": "rigctl: cannot open port {port} ({e})",
+    "rigctl 127.0.0.1:{port} — klientów: {n}": "rigctl 127.0.0.1:{port} — clients: {n}",
+}
+
+
+def set_lang(lang):
+    global _lang
+    _lang = lang if lang in LANGS else "pl"
+
+
+def lang():
+    return _lang
+
+
+def tr(text, **kw):
+    if _lang == "en":
+        text = EN.get(text, text)
+    return text.format(**kw) if kw else text

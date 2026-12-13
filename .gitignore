@@ -1,0 +1,12 @@
+# user settings and runtime files
+config.json
+config.json.tmp
+*.log
+sdr_cache.json
+# build output
+build/
+dist/
+*.spec
+__pycache__/
+*.pyc
+release/
