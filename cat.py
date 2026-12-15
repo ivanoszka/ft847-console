@@ -66,6 +66,9 @@ class FT847Link:
         self.gap = gap
 
     def cmd(self, op, params=(0, 0, 0, 0), reply=0):
+        transact = getattr(self.port, "transact", None)
+        if transact:  # OmniRig: sam kolejkuje komendy i pilnuje odstępów
+            return transact(bytes(list(params) + [op]), reply)
         self.port.reset_input_buffer()
         self.port.write(bytes(list(params) + [op]))
         data = self.port.read(reply) if reply else b""
@@ -158,7 +161,7 @@ class RadioController:
             self._actions.append(fn)
 
     def _update(self, **kw):
-        if kw.get("error"):
+        if kw.get("error") and kw["error"] != self.state["error"]:
             logging.warning("Radio: %s", kw["error"])
         with self._lock:
             changed = any(self.state.get(k) != v for k, v in kw.items())
@@ -171,6 +174,9 @@ class RadioController:
         if self.cfg["simulate"]:
             from sim import SimFT847
             return SimFT847()
+        if self.cfg.get("cat_via") == "omnirig":
+            from omnirig import OmniRigPort
+            return OmniRigPort(int(self.cfg.get("omnirig_rig", 1)))
         import serial
         return serial.Serial(self.cfg["serial_port"], int(self.cfg["baud"]), bytesize=8,
                              parity="N", stopbits=2, timeout=0.3, write_timeout=1)
@@ -184,16 +190,21 @@ class RadioController:
                 self._stop.wait(3)
                 continue
             link = FT847Link(port)
+            shared = getattr(port, "shared", False)
             try:
                 self._session(link)
             except Exception as e:
                 self._update(connected=False, error=str(e))
             finally:
                 try:
-                    link.cmd(OP_PTT_OFF)
+                    # przez OmniRig nie przerywamy nadawania, które zaczął inny program
+                    if not shared or self._ptt_since or self._tune_mode is not None:
+                        link.cmd(OP_PTT_OFF)
+                        self._ptt_since = None
                     if self._tune_mode is not None:
                         self._tune_finish(link)
-                    link.cmd(OP_CAT_OFF)
+                    if not shared:
+                        link.cmd(OP_CAT_OFF)
                 except Exception:
                     pass
                 port.close()
@@ -231,7 +242,9 @@ class RadioController:
         self._update(tune=False, ptt=False, po=0, mode=MODES.get(code, f"0x{code:02X}"))
 
     def _session(self, link):
-        link.cmd(OP_CAT_ON)
+        shared = getattr(link.port, "shared", False)
+        if not shared:
+            link.cmd(OP_CAT_ON)
         if self._tune_mode is not None:  # połączenie padło w trakcie strojenia
             self._tune_finish(link)
         fails = 0
@@ -285,11 +298,18 @@ class RadioController:
                     upd["error"] = ""
                 fails = 0
                 self._update(**upd)
-            except TimeoutError:
+            except TimeoutError as e:
                 fails += 1
-                if fails >= 5:
-                    self._update(connected=False, error=tr("Brak odpowiedzi radia (CAT)"))
-                    link.cmd(OP_CAT_ON)
+                if shared and (err := link.port.status_error()):
+                    with self._lock:  # bez łączności nic nie może czekać na później, zwłaszcza PTT
+                        self._actions.clear()
+                        self._pending_freq = self._tune_req = None
+                    self._update(connected=False, error=err)
+                    self._stop.wait(0.5)
+                elif fails >= 5:
+                    self._update(connected=False, error=str(e) if shared else tr("Brak odpowiedzi radia (CAT)"))
+                    if not shared:
+                        link.cmd(OP_CAT_ON)
             dt = time.monotonic() - t0
             wait = period - dt
             if self._tune_mode is not None:

@@ -1,6 +1,6 @@
 """FT-847 Console — panel sterowania Yaesu FT-847 z waterfallem z KiwiSDR."""
 APP_NAME = "FT-847 Console"
-VERSION = "0.1.1-alfa"
+VERSION = "0.1.2-alfa"
 REPO_URL = "https://github.com/ivanoszka/ft847-console"
 import logging
 import math
@@ -71,6 +71,7 @@ QLabel#dim { color: #4f6a80; font-size: 9pt; font-weight: bold; letter-spacing: 
 QLabel#sql { font-size: 9pt; font-weight: bold; padding: 2px 8px; border-radius: 4px;
     color: #4f6a80; border: 1px solid #22303e; }
 QComboBox, QSpinBox, QLineEdit, QListWidget { background: #161e28; border: 1px solid #2c3a4a; padding: 3px; }
+QComboBox:disabled, QSpinBox:disabled, QLineEdit:disabled { color: #4f6a80; }
 QLabel#mode { font-size: 11pt; font-weight: bold; color: #7fd1ff; padding: 2px 10px;
     border: 1px solid #2a5d80; border-radius: 4px; }
 QLabel#tx { font-size: 11pt; font-weight: bold; padding: 2px 12px; border-radius: 4px; }
@@ -613,6 +614,14 @@ class SettingsDialog(QDialog):
         self.baud = QComboBox()
         self.baud.addItems(["4800", "9600", "57600"])
         self.baud.setCurrentText(str(cfg["baud"]))
+        self.via = QComboBox()
+        self.via.addItem(tr("Bezpośrednio przez port COM"), ("serial", 1))
+        for n in (1, 2):
+            self.via.addItem(tr("Przez OmniRig — RIG{n} (razem z loggerem)", n=n), ("omnirig", n))
+        self.via.setToolTip(tr("Port i prędkość ustawia się wtedy w OmniRig; jako radio wybierz tam FT-847."))
+        self.via.setCurrentIndex(int(cfg["omnirig_rig"]) if cfg["cat_via"] == "omnirig" else 0)
+        self.via.currentIndexChanged.connect(self._via_changed)
+        self._via_changed()
         self.sim = QCheckBox(tr("Symulacja radia (bez FT-847)"))
         self.sim.setChecked(cfg["simulate"])
         self.tot = QSpinBox()
@@ -638,6 +647,7 @@ class SettingsDialog(QDialog):
         self.rport.setRange(1024, 65535)
         self.rport.setValue(int(cfg["rigctl_port"]))
         f.addRow("<b>Radio</b>", QLabel())
+        f.addRow(tr("Połączenie:"), self.via)
         f.addRow(tr("Port COM:"), self.port)
         f.addRow(tr("Prędkość CAT:"), self.baud)
         f.addRow("", self.sim)
@@ -665,6 +675,11 @@ class SettingsDialog(QDialog):
         bb.rejected.connect(self.reject)
         f.addRow(bb)
 
+    def _via_changed(self):
+        direct = self.via.currentIndex() == 0
+        self.port.setEnabled(direct)
+        self.baud.setEnabled(direct)
+
     def _pick(self):
         self.cfg["locator"] = self.loc.text().strip().upper()
         d = SdrPicker(self.cfg, self)
@@ -679,6 +694,7 @@ class SettingsDialog(QDialog):
     def apply(self):
         c = self.cfg
         c["locator"] = self.loc.text().strip().upper()
+        c["cat_via"], c["omnirig_rig"] = self.via.currentData()
         c["serial_port"] = self.port.currentText().strip()
         c["baud"] = int(self.baud.currentText())
         c["simulate"] = self.sim.isChecked()
@@ -1057,6 +1073,9 @@ class MainWindow(QMainWindow):
             self.wf.set_zoom(z)
 
     # --- stan radia ---
+    def _link_name(self):
+        return f"OmniRig RIG{self.cfg['omnirig_rig']}" if self.cfg["cat_via"] == "omnirig" else self.cfg["serial_port"]
+
     def on_radio(self, st):
         old = self.st
         self.st = st
@@ -1096,7 +1115,7 @@ class MainWindow(QMainWindow):
                 self.wf.set_center(st["freq"])
         sim = tr(" (symulacja)") if self.cfg["simulate"] else ""
         if st["connected"]:
-            self.lbl_radio.setText(tr("Radio: połączone {port}{sim}", port=self.cfg["serial_port"] if not sim else "", sim=sim))
+            self.lbl_radio.setText(tr("Radio: połączone {port}{sim}", port=self._link_name() if not sim else "", sim=sim))
         else:
             self.lbl_radio.setText(tr("Radio: brak połączenia — {err}", err=st["error"]))
         if st["error"] and st["connected"]:

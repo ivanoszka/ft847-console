@@ -11,7 +11,7 @@
 > KiwiSDR, tłumaczenia, to README i skrypt budowania. Krótkofalowiec dał pomysł, testował program na prawdziwym
 > FT-847 i zgłaszał, co poprawić.
 
-> ⚠️ **Alpha version / wersja alfa (0.1.1-alfa).** It may contain bugs. When testing transmit, use a dummy load or
+> ⚠️ **Alpha version / wersja alfa (0.1.2-alfa).** It may contain bugs. When testing transmit, use a dummy load or
 > low power. / Mogą być błędy. Przy próbach nadawania używaj sztucznego obciążenia lub małej mocy.
 
 ![Main window](docs/main-en.png)
@@ -40,6 +40,8 @@
   CSV). Double-click a repeater to set the frequency, FM, the shift direction and size, and the CTCSS tone.
 - **rigctl server** (Hamlib NET rigctl) on `127.0.0.1:4532`, so WSJT-X or a logger can use the radio at the same
   time as the console.
+- **OmniRig** (Windows): the console can reach the radio through OmniRig, so a logger that uses OmniRig can work at the
+  same time. New in 0.1.2 and not yet confirmed on a real radio.
 - **Languages:** Polish and English (Settings → Language).
 - **Simulator** for trying the program without a radio.
 
@@ -66,6 +68,11 @@ setting. In the picker, choose receivers marked as allowing apps.
 
 ### WSJT-X / loggers
 Rig: **Hamlib NET rigctl**, Network Server: `127.0.0.1:4532`, PTT method: CAT.
+
+### OmniRig
+1. In OmniRig, set RIG1 (or RIG2) to FT-847 with the right COM port and baud rate.
+2. In **Console → Settings → Connection**, choose *Via OmniRig*, and untick **Simulate the radio**.
+3. Set the logger to use the same OmniRig rig. No other program may open the COM port directly.
 
 ### Known limitations of the FT-847 CAT protocol
 CAT has no control of filters, DSP, AGC or the attenuator. On transmit the radio reports one meter value (PO or ALC,
@@ -95,6 +102,8 @@ Hamlib). The CTCSS codes come from the Hamlib table and have not yet been confir
   Dwuklik ustawia częstotliwość, FM, kierunek i wielkość przesunięcia oraz ton CTCSS.
 - **Serwer rigctl** (Hamlib NET rigctl) na `127.0.0.1:4532`, żeby WSJT-X albo logger mogły korzystać z radia razem
   z konsolą.
+- **OmniRig** (Windows): konsola może łączyć się z radiem przez OmniRig, więc logger korzystający z OmniRig działa
+  równocześnie. Nowość w 0.1.2, jeszcze niepotwierdzona na prawdziwym radiu.
 - **Języki:** polski i angielski (Ustawienia → Język).
 - **Symulator radia** do testów bez sprzętu.
 
@@ -108,6 +117,11 @@ Hamlib). The CTCSS codes come from the Hamlib table and have not yet been confir
 Właściciel każdego KiwiSDR decyduje, ile kanałów udostępnia programom innym niż przeglądarka (`ext_api`).
 Niektóre odbiorniki wpuszczają tylko przeglądarkę i zamykają połączenie programu po około 10 s. Konsola szanuje to
 ustawienie. W oknie wyboru wybieraj odbiorniki oznaczone jako wpuszczające programy.
+
+### OmniRig
+1. W OmniRig ustaw dla RIG1 (albo RIG2) radio FT-847, właściwy port COM i prędkość.
+2. W **Konsola → Ustawienia → Połączenie** wybierz *Przez OmniRig* i odznacz **Symulacja radia**.
+3. W loggerze wybierz ten sam RIG w OmniRig. Żaden program nie może wtedy otwierać portu COM bezpośrednio.
 
 ### Ograniczenia CAT w FT-847
 Przez CAT nie da się sterować filtrami, DSP, AGC ani tłumikiem. Przy nadawaniu radio podaje jedną wartość (PO albo
@@ -125,6 +139,7 @@ Kody CTCSS pochodzą z tabeli Hamlib i nie zostały jeszcze potwierdzone na praw
 |---|---|
 | `main.py` | User interface (PySide6 / pyqtgraph) |
 | `cat.py` | FT-847 CAT protocol and the polling thread |
+| `omnirig.py` | Connection to the radio through OmniRig (COM) |
 | `kiwi.py` | KiwiSDR waterfall client (WebSocket) and a simulated source |
 | `sdrlist.py` | Public KiwiSDR list grouped by country |
 | `repeaters.py` | CSV / Excel repeater import |
@@ -138,6 +153,7 @@ Kody CTCSS pochodzą z tabeli Hamlib i nie zostały jeszcze potwierdzone na praw
 - Country borders: [Natural Earth](https://www.naturalearthdata.com/) (public domain).
 - KiwiSDR receiver list: rx.linkfanel.net. KiwiSDR protocol behaviour checked against
   [kiwiclient](https://github.com/jks-prv/kiwiclient).
+- OmniRig by Alex Shovkoplyas, VE3NEA: [dxatlas.com/omnirig](https://dxatlas.com/omnirig/).
 - FT-847 CAT command and CTCSS tables cross-checked with [Hamlib](https://github.com/Hamlib/Hamlib).
 - Not affiliated with or endorsed by Yaesu or KiwiSDR. Yaesu and FT-847 are trademarks of their owners.
 

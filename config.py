@@ -10,6 +10,8 @@ PATH = os.path.join(_BASE, "config.json")
 DEFAULTS = {
     "serial_port": "COM3",
     "baud": 9600,
+    "cat_via": "serial",         # serial | omnirig
+    "omnirig_rig": 1,            # RIG1 albo RIG2 w OmniRig
     "simulate": True,
     "poll_ms": 150,
     "tx_timeout_s": 180,
