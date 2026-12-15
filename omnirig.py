@@ -20,6 +20,10 @@ ST_ONLINE = 4
 STATUS = {0: "OmniRig: RIG{n} nie ma wybranego radia", 1: "OmniRig: RIG{n} jest wyłączony",
           2: "OmniRig: port COM jest zajęty przez inny program", 3: "OmniRig: radio nie odpowiada"}
 
+# FT-847PST pyta też o VFO SAT (komendy 13 i 23). Poza trybem SAT radio na nie milczy,
+# więc OmniRig co chwilę traci łączność i blokuje kolejkę na czas TimeoutMs.
+PST_HINT = "OmniRig: wybierz w nim profil FT-847 zamiast FT-847PST (ten poza trybem SAT traci łączność)"
+
 
 class _Events:
     """Odbiornik zdarzeń OmniRig; wywoływany z wątków COM (MTA), więc nie wymaga pętli komunikatów."""
@@ -80,7 +84,12 @@ class OmniRigPort:
     def status_error(self):
         """Opis problemu albo "" gdy OmniRig ma łączność z radiem."""
         st = self.rig.Status
-        return "" if st == ST_ONLINE else tr(STATUS.get(st, STATUS[3]), n=self.n)
+        if st == ST_ONLINE:
+            return ""
+        return self._no_reply() if st not in (0, 1, 2) else tr(STATUS[st], n=self.n)
+
+    def _no_reply(self):
+        return tr(PST_HINT if str(self.rig.RigType).upper() == "FT-847PST" else STATUS[3])
 
     def transact(self, data, reply):
         # Bez łączności OmniRig kolejkuje komendy i wykonałby je później (także PTT), więc wtedy nic nie wysyłamy.
@@ -95,7 +104,7 @@ class OmniRigPort:
         ok = self._got.wait(self.timeout)
         self._want = None
         if not ok or len(self._reply) != reply:
-            raise TimeoutError(self.status_error() or tr("brak odpowiedzi radia"))
+            raise TimeoutError(self.status_error() or self._no_reply())
         return self._reply
 
     def close(self):

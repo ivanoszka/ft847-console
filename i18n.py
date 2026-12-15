@@ -114,6 +114,8 @@ EN = {
     "OmniRig: RIG{n} nie ma wybranego radia": "OmniRig: no rig is selected for RIG{n}",
     "OmniRig: RIG{n} jest wyłączony": "OmniRig: RIG{n} is disabled",
     "OmniRig: port COM jest zajęty przez inny program": "OmniRig: the COM port is in use by another program",
+    "OmniRig: wybierz w nim profil FT-847 zamiast FT-847PST (ten poza trybem SAT traci łączność)":
+        "OmniRig: choose the FT-847 profile there instead of FT-847PST (that one loses the connection outside SAT mode)",
     "OmniRig: radio nie odpowiada": "OmniRig: the radio is not responding",
     "Prędkość CAT:": "CAT baud rate:",
     "Limit nadawania (TOT):": "TX time limit (TOT):",

@@ -1,6 +1,6 @@
 """FT-847 Console — panel sterowania Yaesu FT-847 z waterfallem z KiwiSDR."""
 APP_NAME = "FT-847 Console"
-VERSION = "0.1.2-alfa"
+VERSION = "0.1.3-alfa"
 REPO_URL = "https://github.com/ivanoszka/ft847-console"
 import logging
 import math

@@ -11,7 +11,7 @@
 > KiwiSDR, tłumaczenia, to README i skrypt budowania. Krótkofalowiec dał pomysł, testował program na prawdziwym
 > FT-847 i zgłaszał, co poprawić.
 
-> ⚠️ **Alpha version / wersja alfa (0.1.2-alfa).** It may contain bugs. When testing transmit, use a dummy load or
+> ⚠️ **Alpha version / wersja alfa (0.1.3-alfa).** It may contain bugs. When testing transmit, use a dummy load or
 > low power. / Mogą być błędy. Przy próbach nadawania używaj sztucznego obciążenia lub małej mocy.
 
 ![Main window](docs/main-en.png)
@@ -70,7 +70,8 @@ setting. In the picker, choose receivers marked as allowing apps.
 Rig: **Hamlib NET rigctl**, Network Server: `127.0.0.1:4532`, PTT method: CAT.
 
 ### OmniRig
-1. In OmniRig, set RIG1 (or RIG2) to FT-847 with the right COM port and baud rate.
+1. In OmniRig, set RIG1 (or RIG2) to **FT-847** with the right COM port and baud rate. Do not use *FT-847PST*: it also
+   polls the satellite VFOs, which the radio does not answer outside SAT mode, so OmniRig keeps losing the connection.
 2. In **Console → Settings → Connection**, choose *Via OmniRig*, and untick **Simulate the radio**.
 3. Set the logger to use the same OmniRig rig. No other program may open the COM port directly.
 
@@ -119,7 +120,8 @@ Niektóre odbiorniki wpuszczają tylko przeglądarkę i zamykają połączenie p
 ustawienie. W oknie wyboru wybieraj odbiorniki oznaczone jako wpuszczające programy.
 
 ### OmniRig
-1. W OmniRig ustaw dla RIG1 (albo RIG2) radio FT-847, właściwy port COM i prędkość.
+1. W OmniRig ustaw dla RIG1 (albo RIG2) radio **FT-847**, właściwy port COM i prędkość. Nie wybieraj *FT-847PST*: pyta
+   też o VFO satelitarne, na które radio poza trybem SAT nie odpowiada, więc OmniRig co chwilę traci łączność.
 2. W **Konsola → Ustawienia → Połączenie** wybierz *Przez OmniRig* i odznacz **Symulacja radia**.
 3. W loggerze wybierz ten sam RIG w OmniRig. Żaden program nie może wtedy otwierać portu COM bezpośrednio.
 
