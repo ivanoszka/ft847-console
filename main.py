@@ -1,6 +1,6 @@
 """FT-847 Console — panel sterowania Yaesu FT-847 z waterfallem z KiwiSDR."""
 APP_NAME = "FT-847 Console"
-VERSION = "0.1.0-alfa"
+VERSION = "0.1.1-alfa"
 REPO_URL = "https://github.com/ivanoszka/ft847-console"
 import logging
 import math
@@ -23,7 +23,7 @@ import config
 import i18n
 import repeaters
 import sdrlist
-from cat import MODE_TO_CODE, RadioController, smeter_text
+from cat import MODE_TO_CODE, TUNE_SECONDS, RadioController, smeter_text
 from kiwi import SimWaterfall, KiwiWaterfall
 from rigctl import RigctlServer
 from i18n import tr
@@ -59,6 +59,9 @@ QPushButton#ptt { font-size: 16pt; font-weight: bold; border-radius: 10px; borde
 QPushButton#ptt:hover { border-color: #5b7590; }
 QPushButton#ptt:checked { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #e2493b, stop:1 #9d2218);
     border-color: #ff6b5c; color: white; }
+QPushButton#tune { font-weight: bold; border-radius: 8px; border: 2px solid #3a4a5c; padding: 0; font-size: 9pt; }
+QPushButton#tune:checked { background: #ff9f1a; color: #10151c; border-color: #ffc46b; }
+QPushButton#msel { font-size: 9pt; font-weight: bold; padding: 0; }
 QFrame#panel { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #1a222d, stop:1 #121820);
     border: 1px solid #263241; border-radius: 12px; }
 QFrame#lcd { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #05080b, stop:1 #0a1016);
@@ -196,12 +199,14 @@ class FreqDisplay(QWidget):
 class AnalogMeter(QWidget):
     """Wskazówkowy miernik jak w radiu: skala S przy odbiorze, PO przy nadawaniu."""
     SPAN = 46  # wychylenie wskazówki w stopniach od pionu
+    UNITS = {"PO": "W", "ALC": "%"}  # pełna skala: 100 W / 100 %
 
     def __init__(self):
         super().__init__()
         self.setMinimumSize(300, 150)
         self.target = self.value = 0.0  # 0..1
         self.tx, self.text = False, ""
+        self.kind = "PO"  # co radio podaje przy nadawaniu: PO albo ALC
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(30)
@@ -218,7 +223,14 @@ class AnalogMeter(QWidget):
     def set_tx(self, raw):
         self.tx = True
         self.target = raw / 31
-        self.text = f"PO {raw * 10 / 31:.1f}"
+        self.raw = raw
+        self.text = f"{self.kind} {raw * 100 / 31:.0f} {self.UNITS[self.kind]}"
+
+    def set_kind(self, kind):
+        self.kind = kind
+        if self.tx:
+            self.set_tx(self.raw)
+        self.update()
 
     def _tick(self):
         k = 0.45 if self.target > self.value else 0.12  # szybki atak, wolny powrót
@@ -276,7 +288,7 @@ class AnalogMeter(QWidget):
             p.drawLine(self._pt(cx, cy, r1, pos), self._pt(cx, cy, r1 + (9 if major else 5), pos))
             if major:
                 label(pos, r1 + 12, f"+{db}", red)
-        # łuk PO (względny 0..10)
+        # łuk PO / ALC (0..100 W albo 0..100 %)
         p.setPen(QPen(black, 1.6))
         path = QPainterPath(self._pt(cx, cy, r2, 0))
         for i in range(1, 41):
@@ -285,8 +297,8 @@ class AnalogMeter(QWidget):
         f2 = QFont("Segoe UI", max(6, int(h / 20)))
         p.setFont(f2)
         fm = QFontMetrics(f2)
-        for n in range(0, 11, 2):
-            pos = n / 10
+        for n in range(0, 101, 20):
+            pos = n / 100
             p.setPen(QPen(black, 1.4))
             p.drawLine(self._pt(cx, cy, r2, pos), self._pt(cx, cy, r2 - 6, pos))
             label(pos, r2 - 8 - fm.ascent(), str(n), black)
@@ -295,7 +307,7 @@ class AnalogMeter(QWidget):
         p.setPen(black if not self.tx else QColor("#7a5a20"))
         p.drawText(QPointF(14, h * 0.30), "S")
         p.setPen(black if self.tx else QColor("#7a5a20"))
-        p.drawText(QPointF(14, h * 0.62), "PO")
+        p.drawText(QPointF(14, h * 0.62), f"{self.kind} {self.UNITS[self.kind]}")
         p.setPen(QColor("#3a2a10"))
         p.setFont(QFont("Consolas", max(7, int(h / 16)), QFont.Bold))
         p.drawText(QRectF(0, h * 0.70, w - 12, h * 0.2), Qt.AlignRight | Qt.AlignVCenter, self.text)
@@ -722,6 +734,28 @@ class MainWindow(QMainWindow):
         self.meter = AnalogMeter()
         self.meter.setFixedSize(330, 160)
         top.addWidget(self.meter)
+        sel = QVBoxLayout()
+        sel.setSpacing(6)
+        cap = QLabel("TX")
+        cap.setObjectName("dim")
+        cap.setAlignment(Qt.AlignCenter)
+        cap.setStyleSheet("background:transparent;")
+        sel.addStretch(1)
+        sel.addWidget(cap)
+        self.meter_btns = {}
+        for kind in ("PO", "ALC"):
+            b = QPushButton(kind)
+            b.setObjectName("msel")
+            b.setCheckable(True)
+            b.setFixedSize(46, 36)
+            b.setToolTip(tr("Opis wskazówki przy nadawaniu. Radio wysyła PO albo ALC zależnie od swojego menu nr 24 "
+                            "— ustaw tu to samo co w radiu."))
+            b.clicked.connect(lambda _=False, k=kind: self.set_tx_meter(k))
+            sel.addWidget(b)
+            self.meter_btns[kind] = b
+        sel.addStretch(1)
+        top.addLayout(sel)
+        self.set_tx_meter(self.cfg["tx_meter"])
 
         lcd = QFrame()
         lcd.setObjectName("lcd")
@@ -776,9 +810,20 @@ class MainWindow(QMainWindow):
         self.ptt = QPushButton("PTT")
         self.ptt.setObjectName("ptt")
         self.ptt.setCheckable(True)
-        self.ptt.setFixedSize(96, 160)
+        self.ptt.setFixedSize(96, 110)
         self.ptt.toggled.connect(self.on_ptt)
-        top.addWidget(self.ptt)
+        self.tune = QPushButton(tr("STROJENIE"))
+        self.tune.setObjectName("tune")
+        self.tune.setCheckable(True)
+        self.tune.setFixedSize(96, 42)
+        self.tune.setToolTip(tr("Nośna AM przez {s} s do strojenia tunera, potem powrót do poprzedniego modu. "
+                                "Ponowne kliknięcie przerywa. Moc ustaw pokrętłem w radiu.", s=f"{TUNE_SECONDS:g}"))
+        self.tune.clicked.connect(self.on_tune)
+        txc = QVBoxLayout()
+        txc.setSpacing(8)
+        txc.addWidget(self.ptt)
+        txc.addWidget(self.tune)
+        top.addLayout(txc)
         v.addWidget(panel)
 
         bands = QHBoxLayout()
@@ -994,6 +1039,17 @@ class MainWindow(QMainWindow):
         if self.radio:
             self.radio.set_ptt(on)
 
+    def on_tune(self, on):
+        self.tune.setChecked(self.st.get("tune", False))  # stan pokazuje dopiero odpowiedź radia
+        if self.radio:
+            self.radio.set_tune(on)
+
+    def set_tx_meter(self, kind):
+        self.cfg["tx_meter"] = kind
+        self.meter.set_kind(kind)
+        for k, b in self.meter_btns.items():
+            b.setChecked(k == kind)
+
     def on_zoom(self):
         z = self.zoom.currentData()
         self.cfg["kiwi_zoom"] = z
@@ -1013,7 +1069,7 @@ class MainWindow(QMainWindow):
         bnd = band_of(st["freq"])
         for n, b in self.band_btns.items():
             b.setChecked(n == bnd)
-        if bnd and st["mode"]:
+        if bnd and st["mode"] and not st.get("tune"):  # AM ze strojenia nie trafia do pamięci pasma
             self.cfg["band_stack"][bnd] = [st["freq"], st["mode"]]
         if st["ptt"]:
             self.lbl_tx.setText("TX")
@@ -1033,6 +1089,7 @@ class MainWindow(QMainWindow):
         self.ptt.blockSignals(True)
         self.ptt.setChecked(st["ptt"])
         self.ptt.blockSignals(False)
+        self.tune.setChecked(st.get("tune", False))
         if st["freq"] != old.get("freq") or st["mode"] != old.get("mode"):
             self.pan.set_radio(st["freq"], st["mode"])
             if self.wf and st["freq"]:

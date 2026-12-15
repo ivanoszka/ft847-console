@@ -13,6 +13,7 @@ DEFAULTS = {
     "simulate": True,
     "poll_ms": 150,
     "tx_timeout_s": 180,
+    "tx_meter": "PO",            # PO | ALC, zgodnie z menu 24 w radiu
     "wf_source": "kiwi",          # kiwi | sim  (później: rtlsdr)
     "kiwi_host": "",
     "kiwi_port": 8073,

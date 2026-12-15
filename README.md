@@ -11,7 +11,7 @@
 > KiwiSDR, tłumaczenia, to README i skrypt budowania. Krótkofalowiec dał pomysł, testował program na prawdziwym
 > FT-847 i zgłaszał, co poprawić.
 
-> ⚠️ **Alpha version / wersja alfa (0.1.0-alfa).** It may contain bugs. When testing transmit, use a dummy load or
+> ⚠️ **Alpha version / wersja alfa (0.1.1-alfa).** It may contain bugs. When testing transmit, use a dummy load or
 > low power. / Mogą być błędy. Przy próbach nadawania używaj sztucznego obciążenia lub małej mocy.
 
 ![Main window](docs/main-en.png)
@@ -29,6 +29,9 @@
   to type a frequency.
 - **PTT** from the program, with a TX time limit (TOT). PTT pressed on the microphone or a footswitch is also
   detected and shown.
+- **TUNE button**: sends an AM carrier for 5 seconds for tuning an antenna tuner, then returns to the previous mode.
+  Click again, or change frequency or mode, to stop early.
+- **PO / ALC selector** next to the meter. It sets the label of the transmit scale; match it to menu #24 in the radio.
 - **Waterfall and spectrum from a public KiwiSDR receiver**, following the radio's VFO. Click a signal to tune to it.
 - **SDR receiver picker**: about 850 public KiwiSDRs grouped by country. The country comes from each receiver's GPS
   position. The list shows users, SNR, antenna and the distance from your locator. By default it lists only
@@ -65,7 +68,8 @@ setting. In the picker, choose receivers marked as allowing apps.
 Rig: **Hamlib NET rigctl**, Network Server: `127.0.0.1:4532`, PTT method: CAT.
 
 ### Known limitations of the FT-847 CAT protocol
-CAT has no control of filters, DSP, AGC or the attenuator. The S-meter scale is approximate (calibration from
+CAT has no control of filters, DSP, AGC or the attenuator. On transmit the radio reports one meter value (PO or ALC,
+chosen in its menu #24); the documented commands do not include an SWR reading. The PO scale in watts (0–100 W, linear) is approximate. The S-meter scale is approximate (calibration from
 Hamlib). The CTCSS codes come from the Hamlib table and have not yet been confirmed on a real radio.
 
 ---
@@ -80,6 +84,9 @@ Hamlib). The CTCSS codes come from the Hamlib table and have not yet been confir
 - **Wyświetlacz częstotliwości** w stylu wyświetlacza segmentowego. Kółko myszy nad cyfrą stroi tę cyfrę, a dwuklik
   pozwala wpisać częstotliwość.
 - **PTT z programu** z limitem czasu nadawania (TOT). Program wykrywa też PTT wciśnięte na mikrofonie albo pedale.
+- **Przycisk STROJENIE**: nośna AM przez 5 sekund do strojenia tunera, potem powrót do poprzedniego modu.
+  Ponowne kliknięcie albo zmiana częstotliwości lub modu przerywa strojenie.
+- **Przełącznik PO / ALC** obok miernika. Zmienia opis skali przy nadawaniu; ustaw go zgodnie z menu nr 24 w radiu.
 - **Waterfall i widmo z publicznego KiwiSDR**, które idą za VFO radia. Kliknięcie w sygnał stroi radio.
 - **Lista odbiorników SDR według krajów**: około 850 publicznych odbiorników KiwiSDR. Kraj ustalany jest z pozycji
   GPS odbiornika. Lista pokazuje użytkowników, SNR, antenę i odległość od Twojego lokatora. Domyślnie widać tylko
@@ -103,7 +110,8 @@ Niektóre odbiorniki wpuszczają tylko przeglądarkę i zamykają połączenie p
 ustawienie. W oknie wyboru wybieraj odbiorniki oznaczone jako wpuszczające programy.
 
 ### Ograniczenia CAT w FT-847
-Przez CAT nie da się sterować filtrami, DSP, AGC ani tłumikiem. Skala S jest przybliżona (kalibracja z Hamlib).
+Przez CAT nie da się sterować filtrami, DSP, AGC ani tłumikiem. Przy nadawaniu radio podaje jedną wartość (PO albo
+ALC, zależnie od menu nr 24); udokumentowane komendy nie obejmują odczytu SWR. Skala S jest przybliżona (kalibracja z Hamlib), podobnie jak moc w watach (liniowo 0–100 W).
 Kody CTCSS pochodzą z tabeli Hamlib i nie zostały jeszcze potwierdzone na prawdziwym radiu.
 
 ![Repeaters](docs/repeaters-pl.png)

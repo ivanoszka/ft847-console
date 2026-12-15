@@ -14,6 +14,17 @@ EN = {
     "Wąski (N)": "Narrow (N)",
     "Krok:": "Step:",
     "Zakres:": "Span:",
+    "STROJENIE": "TUNE",
+    "Nośna AM przez {s} s do strojenia tunera, potem powrót do poprzedniego modu. "
+    "Ponowne kliknięcie przerywa. Moc ustaw pokrętłem w radiu.":
+        "AM carrier for {s} s to tune an antenna tuner, then back to the previous mode. "
+        "Click again to stop. Set the power with the radio's knob.",
+    "Opis wskazówki przy nadawaniu. Radio wysyła PO albo ALC zależnie od swojego menu nr 24 "
+    "— ustaw tu to samo co w radiu.":
+        "Label for the needle on transmit. The radio sends PO or ALC depending on its menu #24 "
+        "— set the same here as in the radio.",
+    "Strojenie: radio nie przełączyło się na AM": "Tune: the radio did not switch to AM",
+    "Strojenie: radio nie nadaje (poza pasmem?)": "Tune: the radio is not transmitting (out of band?)",
     "Kontrast:": "Contrast:",
     "Poziom:": "Level:",
     "Zapisz": "Save",

@@ -55,4 +55,4 @@ class SimFT847:
             self._out.append(max(0, min(31, s)))
         elif op == 0xF7:
             tx = self.ptt or self.mic_ptt
-            self._out.append((0x00 if tx else 0x80) | (20 if tx else 0))
+            self._out.append((0x00 if tx else 0x80) | ((8 if self.mode & 0x7F == 0x04 else 20) if tx else 0))

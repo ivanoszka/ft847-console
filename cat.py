@@ -26,6 +26,7 @@ OP_RPT_SHIFT, OP_RPT_OFFSET = 0x09, 0xF9          # P1: 0x09 minus, 0x49 plus, 0
 OP_CTCSS_MODE, OP_CTCSS_FREQ = 0x0A, 0x0B         # P1 trybu: 0x4A koder CTCSS, 0x8A wyłączony
 RPT_MINUS, RPT_PLUS, RPT_SIMPLEX = 0x09, 0x49, 0x89
 CTCSS_ENC_ON, CTCSS_OFF = 0x4A, 0x8A
+TUNE_SECONDS = 5.0  # czas nośnej AM do strojenia tunera
 
 # Tony CTCSS (Hz) i ich kody CAT w FT-847 (wg tabeli z Hamlib, ft847.c)
 CTCSS_TONES = [67.0, 69.3, 71.9, 74.4, 77.0, 79.7, 82.5, 85.4, 88.5, 91.5, 94.8, 97.4, 100.0, 103.5,
@@ -81,7 +82,7 @@ class RadioController:
         self.cfg = cfg
         self.on_state = on_state
         self.state = dict(connected=False, freq=0, mode="", smeter=0, squelch_open=False,
-                          ptt=False, po=0, error="")
+                          ptt=False, po=0, tune=False, error="")
         self._lock = threading.Lock()
         self._pending_freq = None
         self._actions = []
@@ -89,6 +90,9 @@ class RadioController:
         self._thread = None
         self._ptt_since = None  # start nadawania z programu (dla TOT); PTT z mikrofonu nie podlega TOT
         self._ptt_cmd_time = 0.0
+        self._tune_req = None   # True = zacznij strojenie, False = przerwij
+        self._tune_mode = None  # kod modu do przywrócenia; ustawiony = strojenie trwa
+        self._tune_start = 0.0
 
     # --- API (dowolny wątek) ---
     def start(self):
@@ -138,6 +142,12 @@ class RadioController:
         self._ptt_cmd_time = time.monotonic()
         self._update(ptt=bool(on))
 
+    def set_tune(self, on):
+        """Nośna AM przez TUNE_SECONDS, potem powrót do poprzedniego modu."""
+        with self._lock:
+            if self.state["connected"]:
+                self._tune_req = bool(on)
+
     def snapshot(self):
         with self._lock:
             return dict(self.state)
@@ -181,15 +191,49 @@ class RadioController:
             finally:
                 try:
                     link.cmd(OP_PTT_OFF)
+                    if self._tune_mode is not None:
+                        self._tune_finish(link)
                     link.cmd(OP_CAT_OFF)
                 except Exception:
                     pass
                 port.close()
-                self._update(connected=False, ptt=False)
+                self._update(connected=False, ptt=False, tune=False)
             self._stop.wait(2)
+
+    def _tune_begin(self, link):
+        if not link.cmd(OP_TX_STATUS, reply=1)[0] & 0x80:
+            return  # radio już nadaje
+        self._tune_mode = link.cmd(OP_READ["main"], reply=5)[4]
+        self._tune_start = time.monotonic()
+        link.cmd(OP_SET_MODE["main"], (MODE_TO_CODE["AM"], 0, 0, 0))
+        # nie nadawaj, dopóki radio nie potwierdzi AM (inaczej poszłoby np. pełną mocą FM)
+        if link.cmd(OP_READ["main"], reply=5)[4] != MODE_TO_CODE["AM"]:
+            self._tune_finish(link)
+            self._update(error=tr("Strojenie: radio nie przełączyło się na AM"))
+            return
+        link.cmd(OP_PTT_ON)
+        self._tune_start = self._ptt_cmd_time = time.monotonic()
+        self._update(tune=True, ptt=True, mode="AM", error="")
+
+    def _tune_finish(self, link):
+        """Wyłącza nośną, czeka na odbiór i przywraca mod sprzed strojenia."""
+        link.cmd(OP_PTT_OFF)
+        for _ in range(10):
+            try:
+                if link.cmd(OP_TX_STATUS, reply=1)[0] & 0x80:
+                    break
+            except TimeoutError:
+                pass
+        code = self._tune_mode
+        link.cmd(OP_SET_MODE["main"], (code, 0, 0, 0))
+        self._tune_mode = None
+        self._ptt_cmd_time = 0.0
+        self._update(tune=False, ptt=False, po=0, mode=MODES.get(code, f"0x{code:02X}"))
 
     def _session(self, link):
         link.cmd(OP_CAT_ON)
+        if self._tune_mode is not None:  # połączenie padło w trakcie strojenia
+            self._tune_finish(link)
         fails = 0
         period = self.cfg["poll_ms"] / 1000
         while not self._stop.is_set():
@@ -197,11 +241,18 @@ class RadioController:
             with self._lock:
                 actions, self._actions = self._actions, []
                 pf, self._pending_freq = self._pending_freq, None
+                tune, self._tune_req = self._tune_req, None
             try:
+                # każde inne polecenie (QSY, mod, PTT) najpierw kończy strojenie
+                if self._tune_mode is not None and (pf is not None or actions or tune is False
+                                                    or t0 - self._tune_start >= TUNE_SECONDS):
+                    self._tune_finish(link)
                 if pf is not None:
                     link.cmd(OP_SET_FREQ["main"], freq_to_bcd(pf))
                 for fn in actions:
                     fn(link)
+                if tune and self._tune_mode is None:
+                    self._tune_begin(link)
                 # zabezpieczenie: limit czasu nadawania
                 if self._ptt_since and time.monotonic() - self._ptt_since > self.cfg["tx_timeout_s"]:
                     link.cmd(OP_PTT_OFF)
@@ -226,6 +277,10 @@ class RadioController:
                     s = link.cmd(OP_RX_STATUS, reply=1)[0]
                     upd.update(ptt=False, smeter=s & 0x1F, squelch_open=not (s & 0x80), po=0)
                     self._ptt_since = None
+                    if self._tune_mode is not None:
+                        self._tune_finish(link)
+                        upd["mode"] = self.state["mode"]
+                        upd["error"] = tr("Strojenie: radio nie nadaje (poza pasmem?)")
                 if fails:
                     upd["error"] = ""
                 fails = 0
@@ -236,4 +291,7 @@ class RadioController:
                     self._update(connected=False, error=tr("Brak odpowiedzi radia (CAT)"))
                     link.cmd(OP_CAT_ON)
             dt = time.monotonic() - t0
-            self._stop.wait(max(0.0, period - dt))
+            wait = period - dt
+            if self._tune_mode is not None:
+                wait = min(wait, self._tune_start + TUNE_SECONDS - time.monotonic())
+            self._stop.wait(max(0.0, wait))
