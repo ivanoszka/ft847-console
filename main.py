@@ -1,6 +1,6 @@
 """FT-847 Console — panel sterowania Yaesu FT-847 z waterfallem z KiwiSDR."""
 APP_NAME = "FT-847 Console"
-VERSION = "0.1.3-alfa"
+VERSION = "0.1.4-alfa"
 REPO_URL = "https://github.com/ivanoszka/ft847-console"
 import logging
 import math
@@ -15,7 +15,8 @@ from PySide6.QtGui import (QAction, QColor, QFont, QFontMetrics, QIcon, QPixmap,
                            QPainterPath, QPen, QShortcut)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
                                QFrame, QGridLayout, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QSizePolicy, QSpinBox, QTableWidget,
+                               QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy,
+                               QSpinBox, QSplitter, QTableWidget,
                                QTableWidgetItem, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
                                QWidget)
 
@@ -25,6 +26,8 @@ import repeaters
 import sdrlist
 from cat import MODE_TO_CODE, TUNE_SECONDS, RadioController, smeter_text
 from kiwi import SimWaterfall, KiwiWaterfall
+from decoder import MODES as DEC_MODES, DecoderEngine
+from textmodes import RTTY_PRESETS
 from rigctl import RigctlServer
 from i18n import tr
 
@@ -87,6 +90,15 @@ QHeaderView::section { background: #1b2430; color: #8fa3b8; border: none; paddin
 QFrame#lcd QLabel#alfa, QLabel#alfa { color: #10151c; background: #ff9f1a; font-size: 8pt; font-weight: bold;
     padding: 1px 6px; border-radius: 3px; letter-spacing: 1px; }
 QStatusBar QLabel { color: #8fa3b8; padding: 0 8px; }
+QFrame#dec { background: #0c1117; border: 1px solid #263241; border-radius: 8px; }
+QFrame#dec QLabel { background: transparent; }
+QPlainTextEdit#dectext { background: #070a0e; color: #d6e6d8; border: 1px solid #1d2733; border-radius: 4px;
+    font-family: Consolas; font-size: 10pt; selection-background-color: #1f6fb2; }
+QPushButton#decon { font-weight: bold; padding: 4px 10px; }
+QPushButton#decon:checked { background: #1e7a46; border-color: #39b56e; color: white; }
+QPushButton#dmode { font-size: 9pt; font-weight: bold; padding: 3px 8px; min-width: 38px; }
+QLabel#decstat { color: #8fd3a8; font-weight: bold; }
+QSplitter::handle { background: #10151c; }
 """
 
 
@@ -133,6 +145,10 @@ class Bridge(QObject):
     row = Signal(object, float, float)
     wf_status = Signal(str)
     rig_status = Signal(str)
+    dec_text = Signal(str)
+    dec_ft = Signal(object, str, float)
+    dec_status = Signal(dict)
+    dec_marks = Signal(object)
 
 
 class FreqDisplay(QWidget):
@@ -390,6 +406,13 @@ class Panadapter(QWidget):
             pl.addItem(line)
             self.regions.append(reg)
             self.marks.append(line)
+        self.dec_lines = []
+        for pl in (self.sp, self.wp):
+            for _ in range(2):
+                ln = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen("#5fe08a", width=1, style=Qt.DashLine))
+                ln.hide()
+                pl.addItem(ln)
+                self.dec_lines.append(ln)
         self.info = QLabel("Brak danych waterfalla")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -435,6 +458,17 @@ class Panadapter(QWidget):
             self._redraw(curve=False)
             self.sp.setXRange(self.view_start(), self.view_start() + self.span, padding=0)
 
+    def set_dec_marks(self, freqs):
+        """Zielone kreski: częstotliwości, na których siedzi dekoder (ton CW, tony RTTY)."""
+        freqs = list(freqs)[:2]
+        for i, ln in enumerate(self.dec_lines):
+            k = i % 2
+            if k < len(freqs):
+                ln.setValue(freqs[k])
+                ln.show()
+            else:
+                ln.hide()
+
     def add_row(self, db, start, span_row):
         if abs(span_row - self.span) > 1:
             self.span = span_row
@@ -478,6 +512,134 @@ class Panadapter(QWidget):
             self.wheel.emit(1 if ev.angleDelta().y() > 0 else -1)
             return True
         return False
+
+
+class DecoderPanel(QFrame):
+    """Pasek dekodera pod wodospadem: włącznik, wybór emisji, stan, CZYŚĆ i okno tekstu."""
+    power = Signal(bool)
+    mode_changed = Signal(str)
+    rtty_changed = Signal(float, int)
+
+    def __init__(self, cfg):
+        super().__init__()
+        self.setObjectName("dec")
+        self.cfg = cfg
+        v = QVBoxLayout(self)
+        v.setContentsMargins(8, 6, 8, 8)
+        v.setSpacing(6)
+        h = QHBoxLayout()
+        h.setSpacing(6)
+        self.on = QPushButton(tr("DEKODER"))
+        self.on.setObjectName("decon")
+        self.on.setCheckable(True)
+        self.on.setChecked(cfg.get("dec_on", False))
+        self.on.setToolTip(tr("Włącza dekoder. Dźwięk bierze z KiwiSDR albo z karty dźwiękowej "
+                              "(Konsola → Ustawienia → Dekoder)."))
+        self.on.toggled.connect(self.power.emit)
+        h.addWidget(self.on)
+        h.addSpacing(6)
+        self.mode_btns = {}
+        for mname in DEC_MODES:
+            b = QPushButton(mname)
+            b.setObjectName("dmode")
+            b.setCheckable(True)
+            b.clicked.connect(lambda _=False, x=mname: self._pick_mode(x))
+            h.addWidget(b)
+            self.mode_btns[mname] = b
+        self.mode_btns["AUTO"].setToolTip(tr("Sam rozpoznaje: FT8/FT4 po częstotliwości, a RTTY i CW po widmie "
+                                             "(w modzie CW radia, gdy nie ma pary tonów RTTY, zakłada CW)."))
+        self.rtty = QComboBox()
+        for baud, shift in RTTY_PRESETS:
+            self.rtty.addItem(f"RTTY {baud:g} Bd / {shift} Hz", f"{baud:g}/{shift}")
+        self.rtty.setCurrentIndex(max(0, self.rtty.findData(cfg.get("dec_rtty", "45.45/170"))))
+        self.rtty.setToolTip(tr("Szybkość i przesuw RTTY. Krótkofalowcy: 45,45 Bd / 170 Hz; DWD (pogoda): 50 Bd / 450 Hz."))
+        self.rtty.currentIndexChanged.connect(self._rtty)
+        h.addWidget(self.rtty)
+        h.addSpacing(8)
+        self.stat = QLabel("")
+        self.stat.setObjectName("decstat")
+        h.addWidget(self.stat, 1)
+        self.clear = QPushButton(tr("CZYŚĆ"))
+        self.clear.setToolTip(tr("Czyści okno dekodera"))
+        h.addWidget(self.clear)
+        v.addLayout(h)
+        self.text = QPlainTextEdit()
+        self.text.setObjectName("dectext")
+        self.text.setReadOnly(True)
+        self.text.setMaximumBlockCount(3000)
+        self.text.setPlaceholderText(tr("Zaznacz transmisję na wodospadzie (kliknij ją) i włącz DEKODER. "
+                                        "FT8/FT4 dekoduje całe podpasmo co 15 / 7,5 s — zegar PC musi być dokładny."))
+        v.addWidget(self.text, 1)
+        self.clear.clicked.connect(self.text.clear)
+        self._pick_mode(cfg.get("dec_mode", "AUTO"), emit=False)
+
+    def _pick_mode(self, m, emit=True):
+        for k, b in self.mode_btns.items():
+            b.setChecked(k == m)
+        self.cfg["dec_mode"] = m
+        if emit:
+            self.mode_changed.emit(m)
+
+    def _rtty(self):
+        data = self.rtty.currentData()
+        self.cfg["dec_rtty"] = data
+        b, s = data.split("/")
+        self.rtty_changed.emit(float(b), int(s))
+
+    def _at_bottom(self):
+        sb = self.text.verticalScrollBar()
+        return sb.value() >= sb.maximum() - 4
+
+    def _scroll(self, follow):
+        if follow:
+            self.text.verticalScrollBar().setValue(self.text.verticalScrollBar().maximum())
+
+    def add_text(self, s):
+        follow = self._at_bottom()
+        c = self.text.textCursor()
+        c.movePosition(c.MoveOperation.End)
+        c.insertText(s)
+        self._scroll(follow)
+
+    def add_ft(self, res, mode, s0):
+        import html
+        import time as _t
+        follow = self._at_bottom()
+        if self.text.toPlainText() and not self.text.toPlainText().endswith("\n"):
+            self.add_text("\n")
+        hhmmss = _t.strftime("%H%M%S", _t.gmtime(s0))
+        if not res:
+            self.text.appendHtml(f'<span style="color:#3d5266">{hhmmss} {mode} —</span>')
+        for r in res:
+            line = f"{hhmmss} {r['snr']:+4d} {r['dt']:+4.1f} {r['freq']:5d} ~ {r['text']}"
+            line = html.escape(line).replace(" ", "&nbsp;")
+            if r.get("here"):
+                color, wt = "#ffd24a", "bold"
+            elif r["text"].startswith("CQ"):
+                color, wt = "#5fe08a", "normal"
+            else:
+                color, wt = "#d6e6d8", "normal"
+            self.text.appendHtml(f'<span style="color:{color};font-weight:{wt}">{line}</span>')
+        self.add_text("")
+        self._scroll(follow)
+
+    def set_status(self, st):
+        r = st.get("rtty")
+        if r and st.get("auto") and r != self.rtty.currentData() and self.rtty.findData(r) >= 0:
+            self.rtty.blockSignals(True)            # AUTO dobrał przesuw sam — pokaż to na liście
+            self.rtty.setCurrentIndex(self.rtty.findData(r))
+            self.rtty.blockSignals(False)
+            self.cfg["dec_rtty"] = r
+        if not self.on.isChecked():
+            self.stat.setText("")
+            return
+        mode = st.get("mode")
+        if mode is None:
+            txt = tr("AUTO: szukam sygnału…") if st.get("auto") else ""
+        else:
+            txt = (f"AUTO → {mode}" if st.get("auto") else mode) + (f"  ·  {st['detail']}" if st.get("detail") else "")
+        dot = "●" if st.get("sig") else "○"
+        self.stat.setText(f"{dot} {txt}")
 
 
 class SdrPicker(QDialog):
@@ -661,6 +823,31 @@ class SettingsDialog(QDialog):
         f.addRow("KiwiSDR host:", self.host)
         f.addRow("KiwiSDR port:", self.kport)
         f.addRow(tr("Hasło (jeśli wymaga):"), self.kpass)
+        f.addRow(tr("<b>Dekoder</b>"), QLabel())
+        self.dsrc = QComboBox()
+        self.dsrc.addItem(tr("KiwiSDR — drugi kanał audio"), "kiwi")
+        self.dsrc.addItem(tr("Karta dźwiękowa (wyjście audio radia)"), "card")
+        self.dsrc.addItem(tr("Symulacja (test)"), "sim")
+        self.dsrc.setCurrentIndex(max(0, self.dsrc.findData(cfg.get("dec_source", "kiwi"))))
+        self.dsrc.currentIndexChanged.connect(self._dsrc_changed)
+        self.ddev = QComboBox()
+        self.ddev.addItem(tr("domyślne wejście"), "")
+        from audio import input_devices
+        for name in input_devices():
+            self.ddev.addItem(name, name)
+        if cfg.get("dec_device") and self.ddev.findData(cfg["dec_device"]) < 0:
+            self.ddev.addItem(cfg["dec_device"], cfg["dec_device"])
+        self.ddev.setCurrentIndex(max(0, self.ddev.findData(cfg.get("dec_device", ""))))
+        self.pitch = QSpinBox()
+        self.pitch.setRange(300, 1200)
+        self.pitch.setSingleStep(10)
+        self.pitch.setSuffix(" Hz")
+        self.pitch.setValue(int(cfg.get("cw_pitch", 700)))
+        self.pitch.setToolTip(tr("Wysokość tonu CW w głośniku radia — tam dekoder szuka sygnału CW z karty dźwiękowej."))
+        f.addRow(tr("Źródło dźwięku:"), self.dsrc)
+        f.addRow(tr("Wejście karty:"), self.ddev)
+        f.addRow(tr("Ton CW radia:"), self.pitch)
+        self._dsrc_changed()
         f.addRow(tr("<b>Inne programy</b>"), QLabel())
         f.addRow("", self.rig)
         f.addRow(tr("Port rigctl:"), self.rport)
@@ -674,6 +861,11 @@ class SettingsDialog(QDialog):
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         f.addRow(bb)
+
+    def _dsrc_changed(self):
+        card = self.dsrc.currentData() == "card"
+        self.ddev.setEnabled(card)
+        self.pitch.setEnabled(card)
 
     def _via_changed(self):
         direct = self.via.currentIndex() == 0
@@ -715,6 +907,9 @@ class SettingsDialog(QDialog):
         c["rigctl_enabled"] = self.rig.isChecked()
         c["rigctl_port"] = self.rport.value()
         c["language"] = self.lang.currentData()
+        c["dec_source"] = self.dsrc.currentData()
+        c["dec_device"] = self.ddev.currentData()
+        c["cw_pitch"] = self.pitch.value()
 
 
 class MainWindow(QMainWindow):
@@ -727,13 +922,18 @@ class MainWindow(QMainWindow):
         self.resize(1250, 800)
         self.br = Bridge()
         self.st = dict(freq=0, mode="", ptt=False, connected=False)
-        self.radio = self.wf = self.rig = None
+        self.radio = self.wf = self.rig = self.dec = None
         self.active_rpt = None
         self._build()
         self.br.radio.connect(self.on_radio)
         self.br.row.connect(self.pan.add_row)
         self.br.wf_status.connect(self.lbl_wf.setText)
         self.br.rig_status.connect(self.lbl_rig.setText)
+        self.br.dec_text.connect(self.decp.add_text)
+        self.br.dec_ft.connect(self.decp.add_ft)
+        self.br.dec_status.connect(self.decp.set_status)
+        self.br.dec_status.connect(lambda st: self.lbl_dec.setText(st.get("src", "")))
+        self.br.dec_marks.connect(self.pan.set_dec_marks)
         for sig in (self.br.wf_status, self.br.rig_status):
             sig.connect(lambda t: logging.info(t))
         self.start_all()
@@ -899,7 +1099,18 @@ class MainWindow(QMainWindow):
         self.pan = Panadapter(self.cfg)
         self.pan.clicked.connect(lambda hz: self.tune_to(int(round(hz / self.cur_step())) * self.cur_step()))
         self.pan.wheel.connect(lambda d: self.tune_step(d))
-        body.addWidget(self.pan, 1)
+        self.decp = DecoderPanel(self.cfg)
+        self.decp.power.connect(self.toggle_decoder)
+        self.decp.mode_changed.connect(lambda m: self.dec and self.dec.set_mode(m))
+        self.decp.rtty_changed.connect(lambda b, s: self.dec and self.dec.set_rtty(b, s))
+        left = QSplitter(Qt.Vertical)
+        left.setChildrenCollapsible(False)
+        left.addWidget(self.pan)
+        left.addWidget(self.decp)
+        left.setStretchFactor(0, 3)
+        left.setStretchFactor(1, 1)
+        left.setSizes([480, 210])
+        body.addWidget(left, 1)
         tabs = QTabWidget()
         tabs.setFixedWidth(400)
         memw = QWidget()
@@ -930,7 +1141,8 @@ class MainWindow(QMainWindow):
 
         sb = self.statusBar()
         self.lbl_radio, self.lbl_wf, self.lbl_rig = QLabel("Radio: —"), QLabel("Waterfall: —"), QLabel("")
-        for w in (self.lbl_radio, self.lbl_wf, self.lbl_rig):
+        self.lbl_dec = QLabel("")
+        for w in (self.lbl_radio, self.lbl_wf, self.lbl_dec, self.lbl_rig):
             sb.addWidget(w)
 
         menu = self.menuBar().addMenu(tr("&Konsola"))
@@ -963,6 +1175,32 @@ class MainWindow(QMainWindow):
             self.rig.start()
         else:
             self.lbl_rig.setText("")
+        if self.cfg.get("dec_on"):
+            self.start_decoder()
+
+    def start_decoder(self):
+        if self.dec:
+            return
+        self.dec = DecoderEngine(self.cfg, self.br.dec_text.emit, self.br.dec_ft.emit, self.br.dec_status.emit,
+                                 self.br.dec_marks.emit)
+        if self.st.get("freq"):
+            self.dec.set_radio(self.st["freq"], self.st["mode"])
+        self.dec.start()
+
+    def stop_decoder(self):
+        if self.dec:
+            self.dec.stop()
+            self.dec = None
+        self.pan.set_dec_marks([])
+        self.decp.set_status({})
+        self.lbl_dec.setText("")
+
+    def toggle_decoder(self, on):
+        self.cfg["dec_on"] = on
+        if on:
+            self.start_decoder()
+        else:
+            self.stop_decoder()
 
     def start_wf(self):
         src = self.cfg["wf_source"]
@@ -991,8 +1229,12 @@ class MainWindow(QMainWindow):
                 self.wf.stop()
             self.pan.buf.fill(self.pan.floor)
             self.start_wf()
+            if self.dec and self.cfg.get("dec_source") == "kiwi":
+                self.stop_decoder()
+                self.start_decoder()
 
     def stop_all(self):
+        self.stop_decoder()
         for s in (self.rig, self.wf, self.radio):
             if s:
                 s.stop()
@@ -1113,6 +1355,8 @@ class MainWindow(QMainWindow):
             self.pan.set_radio(st["freq"], st["mode"])
             if self.wf and st["freq"]:
                 self.wf.set_center(st["freq"])
+            if self.dec and st["freq"]:
+                self.dec.set_radio(st["freq"], st["mode"])
         sim = tr(" (symulacja)") if self.cfg["simulate"] else ""
         if st["connected"]:
             self.lbl_radio.setText(tr("Radio: połączone {port}{sim}", port=self._link_name() if not sim else "", sim=sim))

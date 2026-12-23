@@ -10,3 +10,4 @@ dist/
 __pycache__/
 *.pyc
 release/
+release-nowy/

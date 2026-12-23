@@ -24,6 +24,12 @@ DEFAULTS = {
     "locator": "",
     "kiwi_zoom": 8,
     "rigctl_enabled": True,
+    "dec_on": False,             # dekoder CW/RTTY/FT8/FT4 pod wodospadem
+    "dec_mode": "AUTO",          # AUTO | CW | RTTY | FT8 | FT4
+    "dec_source": "kiwi",        # kiwi | card | sim — skąd dźwięk
+    "dec_device": "",            # nazwa wejścia karty dźwiękowej ("" = domyślne)
+    "dec_rtty": "45.45/170",     # szybkość / przesuw RTTY
+    "cw_pitch": 700,             # ton CW w radiu (dla karty dźwiękowej)
     "rigctl_port": 4532,
     "step_hz": 100,
     "wf_range": 50,

@@ -164,6 +164,43 @@ EN = {
     "Brak odpowiedzi radia (CAT)": "No response from the radio (CAT)",
     "rigctl: nie mogę otworzyć portu {port} ({e})": "rigctl: cannot open port {port} ({e})",
     "rigctl 127.0.0.1:{port} — klientów: {n}": "rigctl 127.0.0.1:{port} — clients: {n}",
+    # dekoder
+    "DEKODER": "DECODER",
+    "CZYŚĆ": "CLEAR",
+    "Czyści okno dekodera": "Clears the decoder window",
+    "Włącza dekoder. Dźwięk bierze z KiwiSDR albo z karty dźwiękowej (Konsola → Ustawienia → Dekoder).":
+        "Turns the decoder on. Audio comes from the KiwiSDR or from a sound card (Console → Settings → Decoder).",
+    "Sam rozpoznaje: FT8/FT4 po częstotliwości, a RTTY i CW po widmie (w modzie CW radia, gdy nie ma pary tonów RTTY, zakłada CW).":
+        "Detects by itself: FT8/FT4 by frequency, RTTY and CW by the spectrum (with the radio in CW and no RTTY tone pair, it assumes CW).",
+    "Szybkość i przesuw RTTY. Krótkofalowcy: 45,45 Bd / 170 Hz; DWD (pogoda): 50 Bd / 450 Hz.":
+        "RTTY speed and shift. Amateurs: 45.45 Bd / 170 Hz; DWD (weather): 50 Bd / 450 Hz.",
+    "Zaznacz transmisję na wodospadzie (kliknij ją) i włącz DEKODER. "
+    "FT8/FT4 dekoduje całe podpasmo co 15 / 7,5 s — zegar PC musi być dokładny.":
+        "Select a transmission on the waterfall (click it) and turn the DECODER on. "
+        "FT8/FT4 decodes the whole sub-band every 15 / 7.5 s — the PC clock must be accurate.",
+    "AUTO: szukam sygnału…": "AUTO: looking for a signal…",
+    "okno za {s} s": "next slot in {s} s",
+    "<b>Dekoder</b>": "<b>Decoder</b>",
+    "KiwiSDR — drugi kanał audio": "KiwiSDR — a second audio channel",
+    "Karta dźwiękowa (wyjście audio radia)": "Sound card (the radio's audio output)",
+    "Symulacja (test)": "Simulation (test)",
+    "domyślne wejście": "default input",
+    "Wysokość tonu CW w głośniku radia — tam dekoder szuka sygnału CW z karty dźwiękowej.":
+        "CW tone pitch in the radio's speaker — where the decoder looks for CW coming from the sound card.",
+    "Źródło dźwięku:": "Audio source:",
+    "Wejście karty:": "Sound card input:",
+    "Ton CW radia:": "Radio CW pitch:",
+    "Audio: nie mogę otworzyć wejścia ({e})": "Audio: cannot open the input ({e})",
+    "Audio: symulacja": "Audio: simulation",
+    "Audio: w systemie nie ma wejścia dźwięku": "Audio: the system has no audio input",
+    "Audio: brak modułu sounddevice": "Audio: the sounddevice module is missing",
+    "Audio: nie ma urządzenia „{d}”": "Audio: there is no device “{d}”",
+    "Audio: {d} ({r} Hz)": "Audio: {d} ({r} Hz)",
+    "Audio: wybierz odbiornik Kiwi albo kartę dźwiękową w ustawieniach":
+        "Audio: choose a Kiwi receiver or a sound card in the settings",
+    "Audio Kiwi: {e}": "Kiwi audio: {e}",
+    "Audio Kiwi: {e} — ponawiam za {s} s": "Kiwi audio: {e} — retrying in {s} s",
+    "Audio Kiwi: {host} — odbieram": "Kiwi audio: {host} — receiving",
 }
 
 

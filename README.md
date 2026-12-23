@@ -1,7 +1,9 @@
 # FT-847 Console
 
-**A PC control console for the Yaesu FT-847, with a KiwiSDR waterfall, a repeater list and a rigctl server.**
-**Konsola PC do Yaesu FT-847 z waterfallem z KiwiSDR, listą przemienników i serwerem rigctl.**
+**A PC control console for the Yaesu FT-847, with a KiwiSDR waterfall, a CW / RTTY / FT8 / FT4 decoder, a repeater
+list and a rigctl server.**
+**Konsola PC do Yaesu FT-847 z waterfallem z KiwiSDR, dekoderem CW / RTTY / FT8 / FT4, listą przemienników i serwerem
+rigctl.**
 
 > 🤖 **This program was written entirely by Claude (Anthropic) using Claude Code**: the code, the user interface, the
 > FT-847 CAT driver, the KiwiSDR client, the translations, this README and the build script. A ham radio operator
@@ -11,7 +13,7 @@
 > KiwiSDR, tłumaczenia, to README i skrypt budowania. Krótkofalowiec dał pomysł, testował program na prawdziwym
 > FT-847 i zgłaszał, co poprawić.
 
-> ⚠️ **Alpha version / wersja alfa (0.1.3-alfa).** It may contain bugs. When testing transmit, use a dummy load or
+> ⚠️ **Alpha version / wersja alfa (0.1.4-alfa).** It may contain bugs. When testing transmit, use a dummy load or
 > low power. / Mogą być błędy. Przy próbach nadawania używaj sztucznego obciążenia lub małej mocy.
 
 ![Main window](docs/main-en.png)
@@ -33,6 +35,10 @@
   Click again, or change frequency or mode, to stop early.
 - **PO / ALC selector** next to the meter. It sets the label of the transmit scale; match it to menu #24 in the radio.
 - **Waterfall and spectrum from a public KiwiSDR receiver**, following the radio's VFO. Click a signal to tune to it.
+- **Decoder under the waterfall: CW, RTTY, FT8 and FT4** (new in 0.1.4). Click a transmission on the waterfall and
+  turn the DECODER on. **AUTO** picks the mode by itself: FT8/FT4 by the frequency, RTTY and CW by the spectrum
+  (with the radio in CW and no RTTY tone pair, it assumes CW). You can also choose the mode by hand. **CLEAR** empties the window. Green
+  dashed lines on the waterfall show where the decoder is listening. Details below.
 - **SDR receiver picker**: about 850 public KiwiSDRs grouped by country. The country comes from each receiver's GPS
   position. The list shows users, SNR, antenna and the distance from your locator. By default it lists only
   receivers that allow apps.
@@ -69,6 +75,28 @@ setting. In the picker, choose receivers marked as allowing apps.
 ### WSJT-X / loggers
 Rig: **Hamlib NET rigctl**, Network Server: `127.0.0.1:4532`, PTT method: CAT.
 
+### Decoder (CW / RTTY / FT8 / FT4)
+![Decoder](docs/decoder-en.png)
+
+- **Audio source** (Console → Settings → Decoder):
+  - *KiwiSDR*: the console opens a second channel (audio) on the same KiwiSDR. No cables are needed, but it decodes
+    what the remote receiver hears, not your radio. The audio joins the waterfall's session (like a web browser), so
+    it also works on receivers that allow only one connection per address.
+  - *Sound card*: connect the FT-847 audio output (for example the DATA socket, or the headphone output) to a PC sound
+    card or an interface such as a SignaLink. Set the radio's CW tone pitch in Settings, so CW is found where the radio
+    puts it. Not yet tested with a real radio.
+  - *Simulation*: generated test signals, for trying the decoder without a receiver.
+- **CW**: finds the strongest tone near the selected frequency and follows it. Speed is measured automatically
+  (about 5–50 WPM). Good machine-sent CW decodes well; weak, fading or hand-sent signals produce errors.
+- **RTTY**: finds the mark/space pair and detects reversed polarity by itself. In AUTO it also picks the shift (170,
+  450 or 850 Hz) and the usual speed for it; in RTTY mode you choose them: 45.45 Bd / 170 Hz for amateurs, 50 Bd /
+  450 Hz for the DWD weather broadcasts (4583, 7646, 10100.8 kHz, good for testing).
+- **FT8 / FT4**: decodes the whole 3 kHz sub-band every 15 s (FT8) or 7.5 s (FT4), like WSJT-X: time, SNR, DT,
+  audio frequency and message. CQ calls are green; a message near the frequency you are tuned to is yellow. The PC
+  clock must be accurate to within about a second; turn on Windows time sync. Sensitivity is about −20 dB (FT8),
+  a few dB less than WSJT-X, because the console does not use a-priori decoding or signal subtraction. The console
+  does not transmit FT8; use WSJT-X through rigctl for that.
+
 ### OmniRig
 1. In OmniRig, set RIG1 (or RIG2) to **FT-847** with the right COM port and baud rate. Do not use *FT-847PST*: it also
    polls the satellite VFOs, which the radio does not answer outside SAT mode, so OmniRig keeps losing the connection.
@@ -96,6 +124,10 @@ Hamlib). The CTCSS codes come from the Hamlib table and have not yet been confir
   Ponowne kliknięcie albo zmiana częstotliwości lub modu przerywa strojenie.
 - **Przełącznik PO / ALC** obok miernika. Zmienia opis skali przy nadawaniu; ustaw go zgodnie z menu nr 24 w radiu.
 - **Waterfall i widmo z publicznego KiwiSDR**, które idą za VFO radia. Kliknięcie w sygnał stroi radio.
+- **Dekoder pod wodospadem: CW, RTTY, FT8 i FT4** (nowość w 0.1.4). Kliknij transmisję na wodospadzie i włącz
+  DEKODER. **AUTO** sam wybiera emisję: FT8/FT4 po częstotliwości, a RTTY i CW po widmie (gdy radio jest w CW i nie
+  ma pary tonów RTTY, zakłada CW). Emisję można też wybrać ręcznie. **CZYŚĆ** czyści okno. Zielone przerywane kreski na wodospadzie pokazują,
+  czego słucha dekoder. Szczegóły niżej.
 - **Lista odbiorników SDR według krajów**: około 850 publicznych odbiorników KiwiSDR. Kraj ustalany jest z pozycji
   GPS odbiornika. Lista pokazuje użytkowników, SNR, antenę i odległość od Twojego lokatora. Domyślnie widać tylko
   odbiorniki, które wpuszczają programy.
@@ -113,6 +145,28 @@ Hamlib). The CTCSS codes come from the Hamlib table and have not yet been confir
   w `config.json` obok exe.
 - **Ze źródeł:** Python 3.11+, polecenia `pip install -r requirements.txt` i `python main.py`.
 - **Budowanie exe:** `pip install pyinstaller`, a potem `python build.py`. Wynik to `dist/FT847Console.exe`.
+
+### Dekoder (CW / RTTY / FT8 / FT4)
+![Dekoder](docs/decoder-pl.png)
+
+- **Źródło dźwięku** (Konsola → Ustawienia → Dekoder):
+  - *KiwiSDR*: konsola otwiera drugi kanał (audio) na tym samym KiwiSDR. Nie trzeba kabli, ale dekodowane jest to,
+    co słyszy zdalny odbiornik, a nie Twoje radio. Dźwięk dołącza do sesji wodospadu (jak w przeglądarce), więc działa
+    też na odbiornikach, które pozwalają tylko na jedno połączenie z adresu.
+  - *Karta dźwiękowa*: wyjście audio FT-847 (np. gniazdo DATA albo słuchawkowe) podłącz do karty dźwiękowej PC albo
+    interfejsu typu SignaLink. W ustawieniach podaj wysokość tonu CW radia, żeby dekoder szukał CW tam, gdzie radio je
+    stawia. Jeszcze niesprawdzone z prawdziwym radiem.
+  - *Symulacja*: sztuczne sygnały do wypróbowania dekodera bez odbiornika.
+- **CW**: znajduje najsilniejszy ton przy wybranej częstotliwości i za nim idzie. Szybkość mierzy sam (ok. 5–50 WPM).
+  Równe CW z klucza elektronicznego czyta dobrze; słabe, z fadingiem albo z ręcznego klucza — z błędami.
+- **RTTY**: znajduje parę tonów i sam wykrywa odwróconą polaryzację. W AUTO dobiera też przesuw (170, 450 albo 850 Hz)
+  i typową dla niego szybkość; w trybie RTTY wybierasz je sam: 45,45 Bd / 170 Hz dla krótkofalowców, 50 Bd / 450 Hz
+  dla pogodowego DWD (4583, 7646, 10100,8 kHz — dobre do testów).
+- **FT8 / FT4**: dekoduje całe podpasmo 3 kHz co 15 s (FT8) albo 7,5 s (FT4), jak WSJT-X: czas, SNR, DT,
+  częstotliwość audio i treść. Wywołania CQ są zielone, a wiadomość przy częstotliwości, na której stoisz — żółta.
+  Zegar PC musi być dokładny do ok. sekundy; włącz synchronizację czasu w Windows. Czułość to ok. −20 dB (FT8), kilka
+  dB mniej niż WSJT-X, bo konsola nie używa dekodowania z wiedzą a priori ani odejmowania sygnałów. Konsola nie nadaje
+  FT8 — do tego użyj WSJT-X przez rigctl.
 
 ### KiwiSDR — zasady
 Właściciel każdego KiwiSDR decyduje, ile kanałów udostępnia programom innym niż przeglądarka (`ext_api`).
@@ -142,7 +196,11 @@ Kody CTCSS pochodzą z tabeli Hamlib i nie zostały jeszcze potwierdzone na praw
 | `main.py` | User interface (PySide6 / pyqtgraph) |
 | `cat.py` | FT-847 CAT protocol and the polling thread |
 | `omnirig.py` | Connection to the radio through OmniRig (COM) |
-| `kiwi.py` | KiwiSDR waterfall client (WebSocket) and a simulated source |
+| `kiwi.py` | KiwiSDR waterfall and audio client (WebSocket) and a simulated waterfall |
+| `decoder.py` | Decoder engine: audio source, mode choice (AUTO), FT time slots |
+| `ftx.py`, `ft8const.py` | FT8 / FT4 encoder and decoder (LDPC, CRC, message unpacking) and protocol tables |
+| `textmodes.py` | CW and RTTY decoders, RTTY/CW recognition |
+| `audio.py` | Sound card input and simulated decoder audio |
 | `sdrlist.py` | Public KiwiSDR list grouped by country |
 | `repeaters.py` | CSV / Excel repeater import |
 | `rigctl.py` | Hamlib rigctld-compatible server |
@@ -157,6 +215,10 @@ Kody CTCSS pochodzą z tabeli Hamlib i nie zostały jeszcze potwierdzone na praw
   [kiwiclient](https://github.com/jks-prv/kiwiclient).
 - OmniRig by Alex Shovkoplyas, VE3NEA: [dxatlas.com/omnirig](https://dxatlas.com/omnirig/).
 - FT-847 CAT command and CTCSS tables cross-checked with [Hamlib](https://github.com/Hamlib/Hamlib).
+- FT8 / FT4: protocol by K1JT, K9AN and G4WJS ([WSJT-X](https://wsjt.sourceforge.io/)). The LDPC tables in
+  `ft8const.py` and the decoding approach come from [ft8_lib](https://github.com/kgoba/ft8_lib) by Kārlis Goba
+  (MIT License, see [THIRD_PARTY.md](THIRD_PARTY.md)). The decoder itself is a new Python implementation.
+- Test signals: the DWD (Deutscher Wetterdienst) RTTY weather broadcasts.
 - Not affiliated with or endorsed by Yaesu or KiwiSDR. Yaesu and FT-847 are trademarks of their owners.
 
 ## License
